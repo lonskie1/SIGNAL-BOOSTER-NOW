@@ -9,8 +9,10 @@ import android.telephony.SignalStrength
 import android.telephony.TelephonyManager
 import android.view.Gravity
 import android.widget.Button
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.Toast
 
 @Suppress("DEPRECATION")
 class MainActivity : Activity() {
@@ -20,6 +22,11 @@ class MainActivity : Activity() {
     private lateinit var quality: TextView
     private lateinit var network: TextView
     private lateinit var status: TextView
+    private lateinit var spotResults: TextView
+    private lateinit var spotName: EditText
+
+    private var currentDbm: Int? = null
+    private val spotReadings = mutableListOf<Pair<String, Int>>()
 
     private val listener = object : PhoneStateListener() {
         override fun onSignalStrengthsChanged(s: SignalStrength) {
@@ -27,7 +34,7 @@ class MainActivity : Activity() {
 
             val dbm = s.cellSignalStrengths
                 .map { it.dbm }
-                .filter { it != Int.MAX_VALUE }
+                .filter { it != Int.MAX_VALUE && it < 0 }
                 .maxOrNull()
 
             runOnUiThread { updateSignal(dbm) }
@@ -45,7 +52,7 @@ class MainActivity : Activity() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setPadding(28, 40, 28, 28)
+            setPadding(24, 28, 24, 28)
             setBackgroundColor(0xFF0B1220.toInt())
         }
 
@@ -55,16 +62,21 @@ class MainActivity : Activity() {
                 textSize = size
                 setTextColor(color)
                 gravity = Gravity.CENTER
-                setPadding(8, 12, 8, 12)
+                setPadding(8, 10, 8, 10)
             }
+
+        fun addButton(value: String, action: () -> Unit) {
+            root.addView(Button(this).apply {
+                text = value
+                setOnClickListener { action() }
+            })
+        }
 
         root.addView(label(
             "SIGNAL BOOSTER NOW", 25f, 0xFF55E6C1.toInt()
         ))
-
         root.addView(label(
-            "DITO MOBILE NETWORK MONITOR", 13f,
-            0xFF9FB0C8.toInt()
+            "DITO MOBILE NETWORK MONITOR", 13f, 0xFF9FB0C8.toInt()
         ))
 
         signal = label("-- dBm", 42f, 0xFFFFFFFF.toInt())
@@ -77,10 +89,52 @@ class MainActivity : Activity() {
         root.addView(network)
         root.addView(status)
 
-        root.addView(Button(this).apply {
-            text = "REFRESH SIGNAL"
-            setOnClickListener { checkPermission() }
-        })
+        addButton("REFRESH SIGNAL") {
+            checkPermission()
+        }
+
+        root.addView(label(
+            "BEST SIGNAL SPOT FINDER", 19f, 0xFF55E6C1.toInt()
+        ))
+
+        spotName = EditText(this).apply {
+            hint = "Enter location (e.g. Window)"
+            setHintTextColor(0xFF9FB0C8.toInt())
+            setTextColor(0xFFFFFFFF.toInt())
+            setSingleLine(true)
+        }
+        root.addView(spotName)
+
+        addButton("SAVE CURRENT SIGNAL SPOT") {
+            saveSpot()
+        }
+
+        addButton("CLEAR SPOT READINGS") {
+            spotReadings.clear()
+            updateSpotResults()
+            Toast.makeText(this, "Spot readings cleared", Toast.LENGTH_SHORT).show()
+        }
+
+        spotResults = label(
+            "No saved spots yet.", 14f, 0xFFFFFFFF.toInt()
+        )
+        root.addView(spotResults)
+
+        root.addView(label(
+            "SIGNAL OPTIMIZATION GUIDE", 19f, 0xFF55E6C1.toInt()
+        ))
+
+        root.addView(label(
+            "1. Subukan ang ibang lugar, gaya ng malapit sa bintana.\n\n" +
+            "2. Ihambing ang signal readings sa bawat lugar.\n\n" +
+            "3. Iwasan ang makakapal na pader at mga harang kung maaari.\n\n" +
+            "4. Panatilihing maayos ang SIM at phone settings.\n\n" +
+            "5. Subukan ang normal na Airplane Mode refresh, " +
+            "pagkatapos ay ibalik ito sa off.\n\n" +
+            "6. Tandaan: ang aktuwal na internet speed ay maaari " +
+            "pa ring maapektuhan ng network congestion at coverage.",
+            14f, 0xFFCFD9E8.toInt()
+        ))
 
         root.addView(label(
             "Measures cellular reception; does not amplify radio signals.",
@@ -118,6 +172,8 @@ class MainActivity : Activity() {
     }
 
     private fun updateSignal(dbm: Int?) {
+        currentDbm = dbm
+
         if (dbm == null) {
             signal.text = "Unavailable"
             quality.text = "No signal reading supplied"
@@ -125,7 +181,6 @@ class MainActivity : Activity() {
         }
 
         signal.text = "$dbm dBm"
-
         quality.text = when {
             dbm >= -85 -> "Excellent signal"
             dbm >= -100 -> "Good signal"
@@ -135,6 +190,41 @@ class MainActivity : Activity() {
 
         network.text = "Network: ${networkName(tm.dataNetworkType)}"
         status.text = "Live Android telephony reading."
+    }
+
+    private fun saveSpot() {
+        val name = spotName.text.toString().trim()
+        val dbm = currentDbm
+
+        if (name.isEmpty()) {
+            Toast.makeText(this, "Enter a location name first", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        if (dbm == null) {
+            Toast.makeText(this, "Signal reading not available yet", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        spotReadings.removeAll { it.first.equals(name, ignoreCase = true) }
+        spotReadings.add(name to dbm)
+        updateSpotResults()
+
+        Toast.makeText(this, "Signal spot saved", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun updateSpotResults() {
+        if (spotReadings.isEmpty()) {
+            spotResults.text = "No saved spots yet."
+            return
+        }
+
+        val sorted = spotReadings.sortedByDescending { it.second }
+        val lines = sorted.mapIndexed { index, item ->
+            "${index + 1}. ${item.first}: ${item.second} dBm"
+        }
+
+        spotResults.text = "BEST RECEPTION FIRST\n\n" + lines.joinToString("\n")
     }
 
     private fun networkName(type: Int): String =
@@ -162,9 +252,7 @@ class MainActivity : Activity() {
         permissions: Array<out String>,
         results: IntArray
     ) {
-        super.onRequestPermissionsResult(
-            requestCode, permissions, results
-        )
+        super.onRequestPermissionsResult(requestCode, permissions, results)
 
         if (requestCode == 100 &&
             results.firstOrNull() == PackageManager.PERMISSION_GRANTED
