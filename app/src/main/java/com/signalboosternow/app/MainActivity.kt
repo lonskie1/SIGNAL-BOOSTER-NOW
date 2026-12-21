@@ -21,6 +21,7 @@ class MainActivity : Activity() {
     private lateinit var signal: TextView
     private lateinit var quality: TextView
     private lateinit var network: TextView
+    private lateinit var carrier: TextView
     private lateinit var status: TextView
     private lateinit var spotResults: TextView
     private lateinit var spotName: EditText
@@ -76,7 +77,7 @@ class MainActivity : Activity() {
             "SIGNAL BOOSTER NOW", 25f, 0xFF55E6C1.toInt()
         ))
         root.addView(label(
-            "DITO MOBILE NETWORK MONITOR", 13f, 0xFF9FB0C8.toInt()
+            "OPEN NETWORK CELLULAR MONITOR", 13f, 0xFF9FB0C8.toInt()
         ))
 
         signal = label("-- dBm", 42f, 0xFFFFFFFF.toInt())
@@ -87,6 +88,8 @@ class MainActivity : Activity() {
         root.addView(signal)
         root.addView(quality)
         root.addView(network)
+        carrier = label("SIM: detecting...", 14f, 0xFF55E6C1.toInt())
+        root.addView(carrier)
         root.addView(status)
 
         addButton("REFRESH SIGNAL") {
@@ -165,6 +168,7 @@ class MainActivity : Activity() {
                 PhoneStateListener.LISTEN_SIGNAL_STRENGTHS
             )
             network.text = "Network: ${networkName(tm.dataNetworkType)}"
+            updateCarrierInfo()
             status.text = "Monitoring cellular signal."
         } catch (e: Exception) {
             status.text = "Unable to read signal: ${e.javaClass.simpleName}"
@@ -189,7 +193,23 @@ class MainActivity : Activity() {
         }
 
         network.text = "Network: ${networkName(tm.dataNetworkType)}"
+        updateCarrierInfo()
         status.text = "Live Android telephony reading."
+    }
+
+    private fun updateCarrierInfo() {
+        try {
+            val simName = tm.simOperatorName
+                .takeIf { it.isNotBlank() } ?: "SIM name unavailable"
+            val networkName = tm.networkOperatorName
+                .takeIf { it.isNotBlank() } ?: "Network name unavailable"
+
+            carrier.text = "SIM: $simName\nCarrier network: $networkName"
+        } catch (e: SecurityException) {
+            carrier.text = "SIM/network details restricted by Android"
+        } catch (e: Exception) {
+            carrier.text = "SIM/network information unavailable"
+        }
     }
 
     private fun saveSpot() {
