@@ -168,7 +168,7 @@ class MainActivity : Activity() {
 
                 val earfcn = identity.earfcn.takeIf { it != Int.MAX_VALUE }
                 val pci = identity.pci.takeIf { it != Int.MAX_VALUE }
-                val band = earfcn?.let { lteBandFromEarfcn(it) } ?: "Unknown / unavailable"
+                val band = if (earfcn != null) lteBandFromEarfcn(earfcn) else "Unknown / unavailable"
                 bandView.text =
                     "LTE band: $band\n" +
                     "EARFCN: ${earfcn ?: "Unavailable"}\n" +
