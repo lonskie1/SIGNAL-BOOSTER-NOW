@@ -204,8 +204,8 @@ class MainActivity : Activity() {
         val selected = lteCells.firstOrNull { it.isRegistered } ?: lteCells.firstOrNull()
 
         if (selected != null) {
-            val ss = selected.cellSignalStrength()
-            val identity = selected.cellIdentity()
+            val ss = selected.cellSignalStrength
+            val identity = selected.cellIdentity
             val rsrp = ss.rsrp.takeIf { it != Int.MAX_VALUE }
             val rsrq = ss.rsrq.takeIf { it != Int.MAX_VALUE }
             val rssnr = ss.rssnr.takeIf { it != Int.MAX_VALUE }
